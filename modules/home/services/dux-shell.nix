@@ -265,6 +265,14 @@ in
         ];
         currentThemeCategory = "dynamic";
         currentThemeName = "dynamic";
+        dockConfigs = [
+          {
+            enabled = false;
+            id = "default";
+            name = "Dock";
+            openOnOverview = false;
+          }
+        ];
         fadeToDpmsGracePeriod = 15;
         fadeToLockGracePeriod = 15;
         fixedRadius = 12;
