@@ -8,6 +8,12 @@
 let
   cfg = config.custom.services.yubikey;
   pivProvider = "${pkgs.yubico-piv-tool}/lib/libykcs11.so";
+  sshAdd = lib.getExe' pkgs.openssh "ssh-add";
+  ykSshAdd = pkgs.writeShellScript "yk-ssh-add" ''
+    # The provider may not have any keys loaded yet.
+    ${sshAdd} -e ${pivProvider} 2>/dev/null || true
+    exec ${sshAdd} -s ${pivProvider} "$@"
+  '';
 in
 {
 
@@ -35,7 +41,7 @@ in
     };
 
     home-manager.users.${config.custom.hm-admin} = {
-      custom-hm.user.shellAliases.yk-ssh-add = "${lib.getExe' pkgs.openssh "ssh-add"} -s ${pivProvider}";
+      custom-hm.user.shellAliases.yk-ssh-add = "${ykSshAdd}";
       home.packages = [ pkgs.yubikey-touch-detector ]; # NOTE: required for icon in libnotify
       services.ssh-agent = {
         pkcs11Whitelist = [ "${pkgs.yubico-piv-tool}/lib/*" ];
