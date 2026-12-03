@@ -16,6 +16,9 @@ let
         --run 'if [[ "''${TERM_PROGRAM:-}" == herdr && -z "''${PI_HYPERLINKS:-}" ]]; then export PI_HYPERLINKS=1; fi' \
         --set NPM_CONFIG_PREFIX "/home/atimofeev/.pi/npm/" \
         --set AWS_PROFILE "ai" \
+        --unset AWS_ACCESS_KEY_ID \
+        --unset AWS_SECRET_ACCESS_KEY \
+        --unset AWS_SESSION_TOKEN \
         --set PI_CACHE_RETENTION long \
         --set PI_SKIP_VERSION_CHECK 1 \
         --set PI_TELEMETRY 0 \
