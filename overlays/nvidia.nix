@@ -16,6 +16,8 @@ _: prev: {
                   # https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1299
                   # https://github.com/NVIDIA/open-gpu-kernel-modules/issues/860
                   ./patches/nvidia-nvpcf-defer-notifications.patch
+                  # Experimental 2Heads1OR flip completion: https://github.com/NVIDIA/open-gpu-kernel-modules/issues/801#issuecomment-7299174013
+                  # ./patches/nvidia-2heads1or-flip-completion.patch
                 ];
               });
             };

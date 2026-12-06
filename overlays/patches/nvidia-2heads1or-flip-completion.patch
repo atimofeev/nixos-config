@@ -1,0 +1,124 @@
+From: Shane Murphy <mail@semurphy.com>
+Date: Mon, 30 Nov 2026 18:41:44 -0800
+Subject: [PATCH] nvkms: report a 2Heads1OR flip only once every hardware head
+ completed it
+
+In 2Heads1OR mode an api-head is driven by two hardware heads, but the
+completion notifier that produces the flip occurred event was registered
+on the primary hardware head only. A client that reuses the previous
+surface as soon as it gets the event can then be drawing into a surface
+the other head is still scanning out.
+
+Register the completion notifier on every hardware head of the api-head,
+and send the event when all of them have reported.
+
+Seen with KWin at 3840x2160@240 (hwHeadsMask 0x3) on an RTX 4070 Ti as
+an artifact in the bottom-right of the screen. With the notifier moved
+to the other head the artifact moves to the bottom-left; with this
+change it is gone from both.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+Experimental backport to NVIDIA 615.78.08. Hunk locations are refreshed;
+the contributor's algorithm, including its 50 ms reset, is unchanged.
+This patch is not enabled by overlays/nvidia.nix.
+
+The anonymous callback count cannot identify individual hardware heads or
+submissions. Duplicate, lost, or stale callbacks across modesets can cause
+incorrect completion accounting. Build success is not a hardware safety
+validation. This targets two hardware heads driving ONE display, not two
+independent MST monitors.
+
+Source: https://github.com/NVIDIA/open-gpu-kernel-modules/issues/801#issuecomment-7299174013
+---
+diff --git a/src/nvidia-modeset/include/nvkms-types.h b/src/nvidia-modeset/include/nvkms-types.h
+--- a/src/nvidia-modeset/include/nvkms-types.h
++++ b/src/nvidia-modeset/include/nvkms-types.h
+@@ -1952,6 +1952,14 @@
+     NVDispEvoPtr pDispEvo;
+     NvU32 apiHead;
+     NvU32 layer;
++    /*
++     * An api-head may be driven by more than one hardware head (2Heads1OR).
++     * The completion notifier is registered on each of them, and the flip
++     * occurred event is sent once all numHwHeads have reported.
++     */
++    NvU32 numHwHeads;
++    NvU32 numHwHeadsReported;
++    NvU64 firstReportUsec;
+ } NVDispFlipOccurredEventDataEvoRec;
+ 
+ typedef struct _NVDispApiHeadStateEvoRec {
+diff --git a/src/nvidia-modeset/src/nvkms-evo.c b/src/nvidia-modeset/src/nvkms-evo.c
+--- a/src/nvidia-modeset/src/nvkms-evo.c
++++ b/src/nvidia-modeset/src/nvkms-evo.c
+@@ -4920,6 +4920,32 @@
+ CompletionNotifierEventDeferredWork(void *dataPtr, NvU32 dataU32)
+ {
+     NVDispFlipOccurredEventDataEvoRec *pEventData = dataPtr;
++
++    if (pEventData->numHwHeads > 1) {
++        const NvU64 now = nvkms_get_usec();
++
++        /*
++         * With 2Heads1OR, a flip is only complete once every hardware head of
++         * the api-head has switched to the new surface. Reporting it when the
++         * first head has done so lets the client reuse the old surface while
++         * another head may still be scanning it out.
++         *
++         * If a partial count is stale, a notification went missing; start
++         * over rather than pairing notifications from different flips.
++         */
++        if ((pEventData->numHwHeadsReported != 0) &&
++            ((now - pEventData->firstReportUsec) > 50000)) {
++            pEventData->numHwHeadsReported = 0;
++        }
++        if (pEventData->numHwHeadsReported == 0) {
++            pEventData->firstReportUsec = now;
++        }
++        pEventData->numHwHeadsReported++;
++        if (pEventData->numHwHeadsReported < pEventData->numHwHeads) {
++            return;
++        }
++        pEventData->numHwHeadsReported = 0;
++    }
+ 
+     nvSendFlipOccurredEventEvo(pEventData->pDispEvo, pEventData->apiHead,
+                                pEventData->layer);
+diff --git a/src/nvidia-modeset/src/nvkms-modeset.c b/src/nvidia-modeset/src/nvkms-modeset.c
+--- a/src/nvidia-modeset/src/nvkms-modeset.c
++++ b/src/nvidia-modeset/src/nvkms-modeset.c
+@@ -3195,14 +3195,25 @@
+     nvAssert(pDevEvo->head[proposedPrimaryHead].numLayers >=
+                  pDevEvo->apiHead[apiHead].numLayers);
+ 
+-    for (NvU32 layer = 0; layer <
+-            pDevEvo->apiHead[apiHead].numLayers; layer++) {
+-        nvEvoSetFlipOccurredEvent(pDispEvo,
+-                                  proposedPrimaryHead,
+-                                  layer,
+-                                  pApiHeadState->flipOccurredEvent[layer].
+-                                    ref_ptr,
+-                                  &pWorkArea->modesetUpdateState);
++    /*
++     * Register the completion notifier on every hardware head of the
++     * api-head, not only on the primary one: see
++     * CompletionNotifierEventDeferredWork().
++     */
++    FOR_EACH_EVO_HW_HEAD_IN_MASK(pProposedApiHead->hwHeadsMask, head) {
++        for (NvU32 layer = 0;
++             (layer < pDevEvo->apiHead[apiHead].numLayers) &&
++             (layer < pDevEvo->head[head].numLayers); layer++) {
++            pApiHeadState->flipOccurredEvent[layer].data.numHwHeads =
++                nvPopCount32(pProposedApiHead->hwHeadsMask);
++            pApiHeadState->flipOccurredEvent[layer].data.numHwHeadsReported = 0;
++            nvEvoSetFlipOccurredEvent(pDispEvo,
++                                      head,
++                                      layer,
++                                      pApiHeadState->flipOccurredEvent[layer].
++                                        ref_ptr,
++                                      &pWorkArea->modesetUpdateState);
++        }
+     }
+     pApiHeadState->hwHeadsMask = pProposedApiHead->hwHeadsMask;
+     pDpyEvo->apiHead = apiHead;
