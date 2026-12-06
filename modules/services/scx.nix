@@ -15,13 +15,13 @@ in
     scheduler = lib.mkOption {
       type = lib.types.str;
       default = "scx_rustland";
-      description = "scx scheduler name (scx_rustland, scx_lavd, scx_bpfland, ...)";
+      description = "scx scheduler started by scx_loader (scx_rustland, scx_lavd, scx_bpfland, ...)";
     };
 
     extraArgs = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Extra arguments passed to the scx scheduler";
+      description = "Extra arguments passed to the scx scheduler in scx_loader's default Auto mode";
     };
 
     package = lib.mkOption {
@@ -33,9 +33,15 @@ in
 
   config = lib.mkIf cfg.enable {
 
-    services.scx = {
+    services.scx-loader = {
       enable = true;
-      inherit (cfg) scheduler extraArgs package;
+      schedsPackages = [ cfg.package ];
+      config = {
+        default_sched = cfg.scheduler;
+        scheds = lib.mkIf (cfg.extraArgs != [ ]) {
+          ${cfg.scheduler}.auto_mode = cfg.extraArgs;
+        };
+      };
     };
 
   };

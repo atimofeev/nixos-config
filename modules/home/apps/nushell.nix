@@ -48,6 +48,7 @@ in
 
           plugin add ${pkgs.nushellPlugins.query}/bin/nu_plugin_query
         '';
+      loadSessionVariables = false;
     };
   };
 

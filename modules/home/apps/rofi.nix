@@ -42,14 +42,13 @@ in
     programs.rofi = {
       enable = true;
       inherit (cfg) package;
-      terminal = "${config.custom-hm.user.terminal} -e";
 
       plugins = with pkgs; [
         rofi-calc
         rofi-emoji
       ];
 
-      extraConfig = {
+      settings = {
         modi = "drun,run,calc,ssh,emoji";
         display-drun = "󰘔 ";
         display-calc = "󱖦 ";
@@ -59,6 +58,7 @@ in
         hover-select = true;
         show-icons = true;
         run-command = "${prefix} {cmd}";
+        terminal = "${config.custom-hm.user.terminal} -e";
       };
 
     };
