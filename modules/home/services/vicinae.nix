@@ -78,7 +78,7 @@ in
         pop_to_root_on_close = true;
         providers = {
           application.preferences.defaultAction = "launch";
-          developer.ebabled = false;
+          developer.enabled = false;
           wm.enabled = false;
         };
         window = {
