@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -19,6 +20,7 @@ in
 
     services.wayland-pipewire-idle-inhibit = {
       enable = true;
+      package = pkgs.wayland-pipewire-idle-inhibit;
       systemdTarget = "graphical-session.target";
       settings = {
         # verbosity = "INFO";
