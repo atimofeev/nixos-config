@@ -81,7 +81,10 @@
 
     niri-nix.url = "git+https://codeberg.org/BANanaD3V/niri-nix";
 
-    niri-git.url = "github:atimofeev/niri/fix-activation-cursor-warp";
+    niri-git = {
+      url = "github:atimofeev/niri/fix-activation-cursor-warp";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     llm-agents.url = "github:numtide/llm-agents.nix";
 
