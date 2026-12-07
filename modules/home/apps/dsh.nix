@@ -9,8 +9,11 @@ let
 
   envFile = config.sops.secrets."personal/env/coding-agents".path or "";
 
-  wrappedPkg = cfg.package.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
+  wrappedPkg = pkgs.symlinkJoin {
+    name = "${cfg.package.name}-wrapped";
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    paths = [ cfg.package ];
+    postBuild = ''
       wrapProgram "$out/bin/dsh" \
         --run 'if [[ -r "${envFile}" ]]; then set -a; source "${envFile}"; set +a; fi' \
         --set AWS_PROFILE "ai" \
@@ -28,7 +31,7 @@ let
           ]
         }"
     '';
-  });
+  };
 in
 {
   options.custom-hm.applications.dsh = {

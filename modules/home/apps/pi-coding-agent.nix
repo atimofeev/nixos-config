@@ -9,8 +9,11 @@ let
 
   envFile = config.sops.secrets."personal/env/coding-agents".path or "";
 
-  wrappedPkg = cfg.package.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
+  wrappedPkg = pkgs.symlinkJoin {
+    name = "${cfg.package.name}-wrapped";
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    paths = [ cfg.package ];
+    postBuild = ''
       wrapProgram "$out/bin/pi" \
         --run 'if [[ -r "${envFile}" ]]; then set -a; source "${envFile}"; set +a; fi' \
         --run 'if [[ "''${TERM_PROGRAM:-}" == herdr && -z "''${PI_HYPERLINKS:-}" ]]; then export PI_HYPERLINKS=1; fi' \
@@ -32,7 +35,7 @@ let
         }" \
         --prefix LD_LIBRARY_PATH : "${pkgs.stdenv.cc.cc.lib}/lib"
     '';
-  });
+  };
 
 in
 {
