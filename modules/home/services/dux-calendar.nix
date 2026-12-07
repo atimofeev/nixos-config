@@ -7,6 +7,16 @@
 }:
 let
   cfg = config.custom-hm.services.dux-calendar;
+  # nixpkgs embeds the QML UI, but dcal still needs qs on PATH to launch it.
+  calendarPackage = pkgs.symlinkJoin {
+    name = "${pkgs.dux-calendar.name}-wrapped";
+    meta = pkgs.dux-calendar.meta;
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    paths = [ pkgs.dux-calendar ];
+    postBuild = ''
+      wrapProgram "$out/bin/dcal" --prefix PATH : ${lib.makeBinPath [ pkgs.quickshell ]}
+    '';
+  };
 in
 {
 
@@ -20,6 +30,7 @@ in
     # Upstream retains the pre-rebrand namespace and dcal runtime names.
     programs.dank-calendar = {
       enable = true;
+      package = calendarPackage;
       systemd.enable = true;
       settings = {
         allDayReminderDaysBefore = 0;
