@@ -32,7 +32,7 @@ in
           };
           vpn = {
             as_gateway = "yes";
-            browser = "embedded";
+            browser = "default";
             cookie-flags = "2";
             csd_wrapper = "${pkgs.openconnect}/libexec/openconnect/hipreport.sh";
             enable_csd_trojan = "yes";
@@ -54,7 +54,7 @@ in
           };
           vpn = {
             as_gateway = "yes";
-            browser = "embedded";
+            browser = "default";
             cookie-flags = "2";
             csd_wrapper = "${pkgs.openconnect}/libexec/openconnect/hipreport.sh";
             enable_csd_trojan = "yes";
