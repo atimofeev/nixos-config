@@ -18,7 +18,6 @@ in
     environment.systemPackages = with pkgs; [
       # GUI/TUI apps
       emacs
-      vscode
       firefox
       unstable.telegram-desktop
       spotify
