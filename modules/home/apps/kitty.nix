@@ -76,6 +76,12 @@ in
       '')
     ];
 
+    # Keep kitty-open out of terminal pickers
+    xdg.dataFile."applications/kitty-open.desktop".source = pkgs.runCommand "kitty-open.desktop" { } ''
+      substitute ${config.programs.kitty.package}/share/applications/kitty-open.desktop "$out" \
+        --replace-fail "Categories=System;TerminalEmulator;" "Categories=System;"
+    '';
+
     xdg.configFile."kitty/diff.conf" =
       let
         themeSource =

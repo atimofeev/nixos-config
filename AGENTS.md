@@ -270,7 +270,7 @@ No existing Cursor rules (`.cursor/rules/`, `.cursorrules`) or Copilot rules (`.
 ## Package Management
 
 Key Nix packages used (no custom derivations needed):
-- Kitty terminal (overlay: `overlays/kitty.nix`)
+- Kitty terminal (stock package; Home Manager overrides `kitty-open.desktop`)
 - Spotify player (overlay: `overlays/spotify-player.nix`)
 - Curl WebSocket support (`pkgs.curlFull`, no overlay needed)
 - Cato client (overlay: `overlays/cato-client.nix`)
