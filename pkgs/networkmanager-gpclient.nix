@@ -33,13 +33,6 @@ stdenv.mkDerivation {
     hash = "sha256-RU3INfeXuerE4hy2sIV2wFkmczb59V7krVCg+f2pd3E=";
   };
 
-  postPatch = ''
-    # Embedded authentication is still missing upstream: jdpipe/networkmanager-gpclient#2.
-    substituteInPlace auth-dialog/nm-gpclient-auth-dialog.c \
-      --replace-fail $'\tg_ptr_array_add(argv, "--browser");\n\tg_ptr_array_add(argv, (gpointer) browser);' \
-        $'\tif (strcmp(browser, "embedded") != 0) {\n\t\tg_ptr_array_add(argv, "--browser");\n\t\tg_ptr_array_add(argv, (gpointer) browser);\n\t}'
-  '';
-
   nativeBuildInputs = [
     autoreconfHook
     file
@@ -89,10 +82,6 @@ stdenv.mkDerivation {
     ./tools/test-auth-dialog-quit.sh
     ./tools/test-editor-plugin.sh
     ./tools/test-packaging.sh
-    substituteInPlace tools/test-auth-dialog.sh \
-      --replace-fail 'DATA_VAL=default' 'DATA_VAL=embedded' \
-      --replace-fail ' --browser default' ""
-    ./tools/test-auth-dialog.sh
   '';
 
   postInstall = ''
