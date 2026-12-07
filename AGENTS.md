@@ -272,7 +272,7 @@ No existing Cursor rules (`.cursor/rules/`, `.cursorrules`) or Copilot rules (`.
 Key Nix packages used (no custom derivations needed):
 - Kitty terminal (overlay: `overlays/kitty.nix`)
 - Spotify player (overlay: `overlays/spotify-player.nix`)
-- Curl WebSocket upgrade (overlay: `overlays/curl-ws.nix`)
+- Curl WebSocket support (`pkgs.curlFull`, no overlay needed)
 - Cato client (overlay: `overlays/cato-client.nix`)
 - VCV Rack (overlay: `overlays/vcv-rack.nix`)
 - Ansible 2.17 (overlay: `overlays/ansible_2_17.nix`)

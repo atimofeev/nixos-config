@@ -20,7 +20,7 @@ in
       # utils
       bc
       coreutils
-      curl-ws
+      curlFull
       file
       jq
       nmap
