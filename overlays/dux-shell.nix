@@ -5,7 +5,11 @@ final: _prev:
     nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [
       final.makeWrapper
     ];
-    patches = (old.patches or [ ]) ++ [ ./patches/dms-networkmanager-gpclient.patch ];
+    # NOTE: https://github.com/duxlabs-dev/dux-shell/issues/4562
+    patches = (old.patches or [ ]) ++ [ ./patches/dms-networkmanager-external-auth-dialog.patch ];
+    postCheck = (old.postCheck or "") + ''
+      go test ./internal/server/network
+    '';
     postFixup = (old.postFixup or "") + ''
       wrapProgram "$out/bin/dms" \
         --prefix PATH : ${final.lib.makeBinPath [ final.gpauth ]}

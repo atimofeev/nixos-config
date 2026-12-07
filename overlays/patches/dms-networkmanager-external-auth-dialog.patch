@@ -1,0 +1,157 @@
+--- a/internal/server/network/agent_networkmanager.go
++++ b/internal/server/network/agent_networkmanager.go
+@@ -234,13 +234,39 @@
+ 				isConnectingVPN := a.backend.state.IsConnectingVPN
+ 				a.backend.stateMutex.RUnlock()
+ 
++				data := vpnDataFromSettings(conn)
++				plugin := pluginAuthDialog(vpnSvc, data)
+ 				if !isConnectingVPN {
++					if plugin != nil && !plugin.ExternalUIMode && connUuid != "" && flags&nmSecretAgentFlagAllowInteraction != 0 {
++						if v, ok := conn["vpn"]["data"]; ok {
++							if _, valid := v.Value().(map[string]string); !valid {
++								return nil, dbus.NewError("org.freedesktop.NetworkManager.SecretAgent.Error.Failed", nil)
++							}
++						}
++						// External activations need a fresh login, never cached tokens or a D-Bus lookup.
++						ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
++						defer cancel()
++						secrets, _, err := runVPNAuthDialog(ctx, vpnAuthDialogRequest{
++							Dialog: plugin.AuthDialog, UUID: connUuid, Name: displayName,
++							ServiceType: vpnSvc, Data: data,
++						})
++						if errors.Is(err, errVPNAuthDialogCancelled) {
++							log.Infof("[SecretAgent] Legacy VPN dialog cancelled for %s", vpnSvc)
++							return nil, dbus.NewError("org.freedesktop.NetworkManager.SecretAgent.Error.UserCanceled", nil)
++						}
++						if err != nil {
++							log.Infof("[SecretAgent] Legacy VPN dialog failed for %s", vpnSvc)
++							return nil, dbus.NewError("org.freedesktop.NetworkManager.SecretAgent.Error.Failed", nil)
++						}
++						log.Infof("[SecretAgent] Legacy VPN dialog succeeded for %s", vpnSvc)
++						return vpnSecretsResponse(settingName, secrets), nil
++					}
+ 					log.Infof("[SecretAgent] VPN with empty hints - deferring to other agents for %s", vpnSvc)
+ 					return nil, dbus.NewError("org.freedesktop.NetworkManager.SecretAgent.Error.NoSecrets", nil)
+ 				}
+ 
+ 				// ConnectVPN already ran the plugin's dialog; anything it didn't return is saved for NM.
+-				if pluginAuthDialog(vpnSvc, vpnDataFromSettings(conn)) != nil {
++				if plugin != nil {
+ 					if cached := a.backend.takeCachedVPNSecrets(connUuid); cached != nil {
+ 						log.Infof("[SecretAgent] Using cached VPN authentication for %s", connUuid)
+ 						return vpnSecretsResponse(settingName, cached.Secrets), nil
+--- a/internal/server/network/agent_networkmanager_test.go
++++ b/internal/server/network/agent_networkmanager_test.go
+@@ -1,6 +1,8 @@
+ package network
+ 
+ import (
++	"os"
++	"path/filepath"
+ 	"testing"
+ 
+ 	"github.com/godbus/dbus/v5"
+@@ -474,3 +476,102 @@
+ 	b.clearCachedWiFiSecretBySSID("HomeNet")
+ 	assert.Nil(t, b.lookupCachedWiFiSecret("uuid-1", "802-11-wireless-security"))
+ }
++
++func TestSecretAgent_GetSecrets_ExternalLegacyDialog(t *testing.T) {
++	for _, tc := range []struct {
++		name    string
++		flags   uint32
++		mode    string
++		want    string
++		spawned bool
++	}{
++		{"success", 1, "", "", true},
++		{"no interaction", 0, "", "NoSecrets", false},
++		{"only system", 0x80000001, "", "NoSecrets", false},
++		{"other UUID", 1, "other", "NoSecrets", false},
++		{"external UI", 1, "external", "NoSecrets", false},
++		{"cancel", 1, "cancel", "UserCanceled", true},
++		{"helper failure", 1, "failure", "Failed", true},
++		{"missing UUID", 1, "no UUID", "NoSecrets", false},
++		{"invalid data", 1, "invalid", "Failed", false},
++		{"invalid data type", 1, "invalid type", "Failed", false},
++		{"cached", 1, "cached", "", false},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			dir := t.TempDir()
++			dialog := useFakeVPNPlugins(t, dir, "legacy-mock")
++			marker := filepath.Join(dir, "started")
++			script := "#!/bin/sh\n: > '" + marker + "'\nwhile IFS= read -r line; do [ \"$line\" = DONE ] && break; done\n"
++			switch tc.mode {
++			case "cancel":
++				script += "exit 1\n"
++			case "failure":
++				script += "printf 'sensitive-partial-output\\n'\n"
++			default:
++				script += "printf 'cookie\\nopaque=token&x=1\\ngateway\\nhttps://vpn.example:443/path\\n\\n'\n"
++			}
++			if err := os.WriteFile(dialog, []byte(script), 0o755); err != nil {
++				t.Fatal(err)
++			}
++			if tc.mode == "external" {
++				f, err := os.OpenFile(filepath.Join(dir, "legacy-mock.name"), os.O_APPEND|os.O_WRONLY, 0)
++				if err != nil {
++					t.Fatal(err)
++				}
++				_, err = f.WriteString("supports-external-ui-mode=true\n")
++				f.Close()
++				if err != nil {
++					t.Fatal(err)
++				}
++			}
++			data := map[string]string{"gateway": "vpn.example"}
++			if tc.mode == "invalid" {
++				data["gateway"] = "bad\nDATA_KEY=injected"
++			}
++			conn := map[string]nmVariantMap{
++				"connection": {"id": dbus.MakeVariant("Work"), "uuid": dbus.MakeVariant("u-external"), "type": dbus.MakeVariant("vpn")},
++				"vpn":        {"service-type": dbus.MakeVariant("org.freedesktop.NetworkManager.legacy-mock"), "data": dbus.MakeVariant(data), "secrets": dbus.MakeVariant(map[string]string{"cookie": "stale"})},
++			}
++			if tc.mode == "no UUID" {
++				delete(conn["connection"], "uuid")
++			}
++			if tc.mode == "invalid type" {
++				conn["vpn"]["data"] = dbus.MakeVariant("bad")
++			}
++			backend := &NetworkManagerBackend{state: &BackendState{}}
++			cached := &cachedVPNSecrets{ConnectionUUID: "u-external", Secrets: map[string]string{"cookie": "cached"}}
++			backend.cachedVPNSecrets = cached
++			if tc.mode == "other" || tc.mode == "cached" {
++				backend.state.IsConnectingVPN = true
++				backend.state.ConnectingVPNUUID = "other"
++				if tc.mode == "cached" {
++					backend.state.ConnectingVPNUUID = "u-external"
++				}
++			}
++			out, err := (&SecretAgent{backend: backend}).GetSecrets(conn, "/test/path", "vpn", nil, tc.flags)
++			if tc.want != "" {
++				if assert.NotNil(t, err) {
++					assert.Equal(t, "org.freedesktop.NetworkManager.SecretAgent.Error."+tc.want, err.Name)
++					assert.Empty(t, err.Body)
++				}
++				assert.Nil(t, out)
++			} else {
++				assert.Nil(t, err)
++				expected := map[string]string{"cookie": "opaque=token&x=1", "gateway": "https://vpn.example:443/path"}
++				if tc.mode == "cached" {
++					expected = cached.Secrets
++				}
++				assert.Equal(t, expected, out["vpn"]["secrets"].Value())
++			}
++			_, statErr := os.Stat(marker)
++			if tc.spawned {
++				assert.NoError(t, statErr)
++			} else {
++				assert.True(t, os.IsNotExist(statErr))
++			}
++			if tc.mode != "cached" {
++				assert.Same(t, cached, backend.cachedVPNSecrets)
++			}
++		})
++	}
++}
