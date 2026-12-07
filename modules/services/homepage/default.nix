@@ -6,6 +6,11 @@
 }:
 let
   cfg = config.custom.services.homepage;
+  homepagePackage = config.services.homepage-dashboard.package;
+  backgroundImages = pkgs.runCommand "homepage-images" { } ''
+    cp -r --no-preserve=mode ${homepagePackage}/share/homepage/public/images "$out"
+    ln -s ${cfg.background_image} "$out/${builtins.baseNameOf cfg.background_image}"
+  '';
 in
 {
 
@@ -31,16 +36,6 @@ in
 
     services.homepage-dashboard = {
       enable = true;
-      package =
-        if cfg.background_image != null then
-          pkgs.homepage-dashboard.overrideAttrs (oldAttrs: {
-            postInstall = (oldAttrs.postInstall or "") + ''
-              mkdir -p $out/share/homepage/public/images
-              ln -s ${cfg.background_image} $out/share/homepage/public/images/${builtins.baseNameOf cfg.background_image}
-            '';
-          })
-        else
-          pkgs.homepage-dashboard;
       inherit (cfg) listenPort;
 
       settings = {
@@ -61,6 +56,12 @@ in
         };
       };
     };
+
+    # Serve local images inside the service namespace without rebuilding the app.
+    systemd.services.homepage-dashboard.serviceConfig.BindReadOnlyPaths =
+      lib.mkIf (cfg.background_image != null) [
+        "${backgroundImages}:${homepagePackage}/share/homepage/public/images"
+      ];
   };
 
 }
