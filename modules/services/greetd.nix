@@ -19,17 +19,20 @@ in
       useTextGreeter = true;
       settings = {
         default_session = {
-          command = lib.concatStringsSep " " [
-            "${lib.getExe pkgs.tuigreet}"
-            "--asterisks"
-            "--remember"
-            "--remember-user-session"
-            "--sessions /run/current-system/sw/share/wayland-sessions"
-            ''
-              --greeting "Hey you. You're finally awake."
-
-            ''
-          ];
+          # Keep shell quoting out of TOML: greetd cannot parse triple-quoted strings.
+          command = pkgs.writeShellScript "greetd-tuigreet" (
+            "exec "
+            + lib.escapeShellArgs [
+              (lib.getExe pkgs.tuigreet)
+              "--asterisks"
+              "--remember"
+              "--remember-user-session"
+              "--sessions"
+              "/run/current-system/sw/share/wayland-sessions"
+              "--greeting"
+              "Hey you. You're finally awake."
+            ]
+          );
           user = "greeter";
         };
       };
