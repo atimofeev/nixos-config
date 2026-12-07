@@ -8,6 +8,7 @@
     (import ./cato-client.nix) # NOTE: bump to `5.6.0.4138`
     (import ./dux-shell.nix { inherit inputs; })
     (import ./firefoxpwa.nix) # NOTE: pin 2.18.0, 2.18.2 build bug
+    (import ./networkmanager-gpclient.nix)
     (import ./spotify-player.nix) # NOTE: required for wayland-pipewire-idle-inhibit
     (import ./starship-jj.nix) # NOTE: use unreleased hex color support
     (import ./vcv-rack.nix) # BUG: https://github.com/NixOS/nixpkgs/issues/393113

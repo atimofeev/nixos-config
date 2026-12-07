@@ -1,0 +1,493 @@
+--- a/configure.ac
++++ b/configure.ac
+@@ -140,9 +140,9 @@
+ 	GTK4_CFLAGS="$GTK4_CFLAGS -DGDK_VERSION_MAX_ALLOWED=GDK_VERSION_4_0"
+ fi
+ 
+-PKG_CHECK_MODULES(LIBNM, libnm >= 1.2.0)
+-LIBNM_CFLAGS="$LIBNM_CFLAGS -DNM_VERSION_MIN_REQUIRED=NM_VERSION_1_2"
+-LIBNM_CFLAGS="$LIBNM_CFLAGS -DNM_VERSION_MAX_ALLOWED=NM_VERSION_1_4"
++PKG_CHECK_MODULES(LIBNM, libnm >= 1.56.0)
++LIBNM_CFLAGS="$LIBNM_CFLAGS -DNM_VERSION_MIN_REQUIRED=NM_VERSION_1_56"
++LIBNM_CFLAGS="$LIBNM_CFLAGS -DNM_VERSION_MAX_ALLOWED=NM_VERSION_1_56"
+ 
+ AC_ARG_WITH(authdlg, AS_HELP_STRING([--without-authdlg], [Build NetworkManager-gpclient without authentication dialog]), [], [with_authdlg=yes])
+ if test x"$with_authdlg" != xno; then
+--- a/src/nm-gpclient-service.c
++++ b/src/nm-gpclient-service.c
+@@ -54,6 +54,10 @@
+ # define DIST_VERSION VERSION
+ #endif
+ 
++#ifndef NM_GPCLIENT_TRUSTED_HIP_SCRIPT
++#define NM_GPCLIENT_TRUSTED_HIP_SCRIPT ""
++#endif
++
+ G_DEFINE_TYPE (NMOpenconnectPlugin, nm_openconnect_plugin, NM_TYPE_VPN_SERVICE_PLUGIN)
+ 
+ typedef struct {
+@@ -62,6 +66,7 @@
+ 	gboolean disconnect_requested;
+ 	gboolean quit_pending;
+ 	guint kill_timeout;
++	GPtrArray *private_files;
+ } NMOpenconnectPluginPrivate;
+ 
+ #define NM_OPENCONNECT_PLUGIN_GET_PRIVATE(o) (G_TYPE_INSTANCE_GET_PRIVATE ((o), NM_TYPE_OPENCONNECT_PLUGIN, NMOpenconnectPluginPrivate))
+@@ -152,6 +157,99 @@
+ /*****************************************************************************/
+ 
+ static void
++private_file_free (gpointer path)
++{
++	unlink (path);
++	g_free (path);
++}
++
++static void
++clear_private_files (NMOpenconnectPluginPrivate *priv)
++{
++	g_clear_pointer (&priv->private_files, g_ptr_array_unref);
++}
++
++/* owner points into the connection, never into getpwnam's static buffer. */
++static gboolean
++validate_private_policy (NMConnection *connection, const char **owner, GError **error)
++{
++	NMSettingConnection *s_con = nm_connection_get_setting_connection (connection);
++	NMSettingVpn *vpn = nm_connection_get_setting_vpn (connection);
++	const char *type, *name, *detail, *value;
++	struct passwd *pw;
++	const char *legacy[] = { NM_OPENCONNECT_KEY_CACERT, NM_OPENCONNECT_KEY_MCACERT,
++	                         NM_OPENCONNECT_KEY_MCAKEY };
++	guint i;
++
++	*owner = NULL;
++	if (!s_con || !vpn)
++		goto invalid;
++	if (!nm_setting_connection_get_num_permissions (s_con))
++		return TRUE;
++	if (nm_setting_connection_get_num_permissions (s_con) != 1 ||
++	    !nm_setting_connection_get_permission (s_con, 0, &type, &name, &detail) ||
++	    g_strcmp0 (type, "user") || !name || !name[0] ||
++	    (detail && detail[0]))
++		goto invalid;
++	pw = getpwnam (name);
++	if (!pw || pw->pw_uid == 0)
++		goto invalid;
++	value = nm_setting_vpn_get_data_item (vpn, NM_OPENCONNECT_KEY_CSD_ENABLE);
++	if (value && !strcmp (value, "yes")) {
++		value = nm_setting_vpn_get_data_item (vpn, NM_OPENCONNECT_KEY_CSD_WRAPPER);
++		if (!NM_GPCLIENT_TRUSTED_HIP_SCRIPT[0] || !value || !value[0] ||
++		    strcmp (value, NM_GPCLIENT_TRUSTED_HIP_SCRIPT))
++			goto invalid;
++	}
++	value = nm_setting_vpn_get_data_item (vpn, NM_OPENCONNECT_KEY_BROWSER);
++	if (value && value[0] && strcmp (value, "embedded") && strcmp (value, "default") &&
++	    strcmp (value, "auto") && strcmp (value, "firefox") &&
++	    strcmp (value, "chrome") && strcmp (value, "chromium"))
++		goto invalid;
++	for (i = 0; i < G_N_ELEMENTS (legacy); i++) {
++		value = nm_setting_vpn_get_data_item (vpn, legacy[i]);
++		if (value && value[0])
++			goto invalid;
++	}
++	*owner = name;
++	return TRUE;
++
++invalid:
++	g_set_error_literal (error, NM_VPN_PLUGIN_ERROR,
++	                     NM_VPN_PLUGIN_ERROR_INVALID_CONNECTION,
++	                     "Unsafe private VPN profile policy");
++	return FALSE;
++}
++
++static NMSettingVpn *
++stage_private_files (NMOpenconnectPluginPrivate *priv, NMSettingVpn *vpn,
++                     const char *owner, GError **error)
++{
++	NMSettingVpn *runtime = NM_SETTING_VPN (nm_setting_duplicate (NM_SETTING (vpn)));
++	const char *keys[] = { NM_OPENCONNECT_KEY_USERCERT, NM_OPENCONNECT_KEY_PRIVKEY };
++	guint i;
++
++	clear_private_files (priv);
++	priv->private_files = g_ptr_array_new_with_free_func (private_file_free);
++	for (i = 0; i < G_N_ELEMENTS (keys); i++) {
++		const char *filename = nm_setting_vpn_get_data_item (vpn, keys[i]);
++		char *copy;
++
++		if (!filename || !filename[0])
++			continue;
++		copy = nm_utils_copy_cert_as_user (filename, owner, error);
++		if (!copy) {
++			g_object_unref (runtime);
++			clear_private_files (priv);
++			return NULL;
++		}
++		g_ptr_array_add (priv->private_files, copy);
++		nm_setting_vpn_add_data_item (runtime, keys[i], copy);
++	}
++	return runtime;
++}
++
++static void
+ validate_one_property (const char *key, const char *value, gpointer user_data)
+ {
+ 	ValidateInfo *info = (ValidateInfo *) user_data;
+@@ -796,6 +894,7 @@
+ 		priv->kill_timeout = 0;
+ 	}
+ 	priv->pid = 0;
++	clear_private_files (priv);
+ 	priv->disconnect_requested = FALSE;
+ 
+ 	if (priv->tun_name) {
+@@ -1031,16 +1130,6 @@
+ 
+ 	_LOGI ("gpclient started with pid %d", pid);
+ 
+-	if (use_cookie) {
+-		if (write(stdin_fd, props_cookie, strlen(props_cookie)) != strlen(props_cookie) ||
+-		    write(stdin_fd, "\n", 1) != 1) {
+-			_LOGW ("gpclient didn't read the authentication JSON we fed it");
+-			return -1;
+-		}
+-
+-		close(stdin_fd);
+-	}
+-
+ 	NM_OPENCONNECT_PLUGIN_GET_PRIVATE (plugin)->pid = pid;
+ 	NM_OPENCONNECT_PLUGIN_GET_PRIVATE (plugin)->disconnect_requested = FALSE;
+ 	gpclient_watch = g_child_watch_source_new (pid);
+@@ -1048,6 +1137,20 @@
+ 	g_source_attach (gpclient_watch, NULL);
+ 	g_source_unref (gpclient_watch);
+ 
++	if (use_cookie) {
++		if (write(stdin_fd, props_cookie, strlen(props_cookie)) != strlen(props_cookie) ||
++		    write(stdin_fd, "\n", 1) != 1) {
++			_LOGW ("gpclient didn't read the authentication JSON we fed it");
++			close (stdin_fd);
++			kill (pid, SIGTERM);
++			g_set_error_literal (error, NM_VPN_PLUGIN_ERROR, NM_VPN_PLUGIN_ERROR_LAUNCH_FAILED,
++			                     "Could not send authentication JSON to gpclient");
++			return -1;
++		}
++
++		close(stdin_fd);
++	}
++
+ 	return 0;
+ }
+ static gboolean
+@@ -1058,6 +1161,17 @@
+ 	NMSettingConnection *s_con;
+ 	NMSettingVpn *s_vpn;
+ 	gint openconnect_fd = -1;
++	NMOpenconnectPluginPrivate *priv = NM_OPENCONNECT_PLUGIN_GET_PRIVATE (plugin);
++	NMSettingVpn *runtime = NULL;
++	const char *owner;
++
++	if (priv->pid) {
++		g_set_error_literal (error, NM_VPN_PLUGIN_ERROR, NM_VPN_PLUGIN_ERROR_LAUNCH_FAILED,
++		                     "VPN activation already running");
++		return FALSE;
++	}
++	if (!validate_private_policy (connection, &owner, error))
++		return FALSE;
+ 
+ 	s_con = nm_connection_get_setting_connection(connection);
+ 	g_assert (s_con);
+@@ -1076,11 +1190,19 @@
+ 	if (_LOGD_enabled ())
+ 		nm_connection_dump (connection);
+ 
+-	openconnect_fd = nm_openconnect_start_openconnect_binary (NM_OPENCONNECT_PLUGIN (plugin), s_con, s_vpn, error);
++	if (owner) {
++		runtime = stage_private_files (priv, s_vpn, owner, error);
++		if (!runtime)
++			goto out;
++	}
++	openconnect_fd = nm_openconnect_start_openconnect_binary (NM_OPENCONNECT_PLUGIN (plugin), s_con, runtime ? runtime : s_vpn, error);
++	g_clear_object (&runtime);
+ 	if (!openconnect_fd)
+ 		return TRUE;
+ 
+  out:
++	if (!priv->pid)
++		clear_private_files (priv);
+ 	return FALSE;
+ }
+ 
+@@ -1095,6 +1217,7 @@
+ 	NMSettingVpn *s_vpn;
+ 	const char *tun_name;
+ 	const char *cookie;
++	const char *owner;
+ 
+ 	g_return_val_if_fail (NM_IS_VPN_SERVICE_PLUGIN (plugin), FALSE);
+ 	g_return_val_if_fail (NM_IS_CONNECTION (connection), FALSE);
+@@ -1108,6 +1231,9 @@
+ 		             "Could not process the request because the VPN connection settings were invalid.");
+ 		return FALSE;
+ 	}
++
++	if (!validate_private_policy (connection, &owner, error))
++		return FALSE;
+ 
+ 	/* Reject unsafe profiles before cleanup or accepting a cached cookie. */
+ 	if (!validate_auth_secret_flags (s_vpn, error))
+@@ -1172,9 +1298,17 @@
+ 			                                       g_object_unref);
+ 
+ 		_LOGI ("Terminated gpclient daemon with PID %d.", priv->pid);
+-	}
++	} else
++		clear_private_files (priv);
+ 
+ 	return TRUE;
++}
++
++static void
++nm_openconnect_plugin_finalize (GObject *object)
++{
++	clear_private_files (NM_OPENCONNECT_PLUGIN_GET_PRIVATE (object));
++	G_OBJECT_CLASS (nm_openconnect_plugin_parent_class)->finalize (object);
+ }
+ 
+ static void
+@@ -1189,6 +1323,8 @@
+ 	NMVpnServicePluginClass *parent_class = NM_VPN_SERVICE_PLUGIN_CLASS (openconnect_class);
+ 
+ 	g_type_class_add_private (object_class, sizeof (NMOpenconnectPluginPrivate));
++
++	object_class->finalize = nm_openconnect_plugin_finalize;
+ 
+ 	/* virtual methods */
+ 	parent_class->connect    = real_connect;
+--- a/nm-gpclient-service.name.in
++++ b/nm-gpclient-service.name.in
+@@ -3,6 +3,7 @@
+ service=org.freedesktop.NetworkManager.gpclient
+ program=@LIBEXECDIR@/nm-gpclient-service
+ supports-multiple-connections=true
++supports-safe-private-file-access=true
+ 
+ [libnm]
+ plugin=@PLUGINDIR@libnm-vpn-plugin-gpclient.so
+--- a/Makefile.am
++++ b/Makefile.am
+@@ -294,3 +294,9 @@
+ 	shared/nm-default.h \
+ 	shared/nm-service-defines.h \
+ 	$(NULL)
++
++check_PROGRAMS += tools/test-private-profiles
++TESTS += tools/test-private-profiles
++tools_test_private_profiles_SOURCES = tools/test-private-profiles.c $(top_srcdir)/shared/nm-utils/nm-shared-utils.c
++tools_test_private_profiles_CPPFLAGS = $(src_nm_gpclient_service_CPPFLAGS)
++tools_test_private_profiles_LDADD = $(GLIB_LIBS) $(LIBNM_LIBS)
+--- /dev/null
++++ b/tools/test-private-profiles.c
+@@ -0,0 +1,201 @@
++/* Production callbacks, with only the native user-file copier mocked. */
++#include <NetworkManager.h>
++#include <glib/gstdio.h>
++static char *mock_copy (const char *, const char *, GError **);
++#define nm_utils_copy_cert_as_user mock_copy
++#define NM_GPCLIENT_TRUSTED_HIP_SCRIPT "/test/trusted-hip"
++int gpclient_service_main (int argc, char *argv[]);
++#define main gpclient_service_main
++#include "../src/nm-gpclient-service.c"
++#undef main
++#undef nm_utils_copy_cert_as_user
++
++static guint copies, fail_at;
++static const char *expected_owner;
++static char *last_copy;
++
++static char *
++mock_copy (const char *filename, const char *owner, GError **error)
++{
++	char *path = NULL;
++	int fd;
++
++	g_assert_cmpstr (owner, ==, expected_owner);
++	g_assert (g_str_has_prefix (filename, "/original/"));
++	if (++copies == fail_at) {
++		g_set_error_literal (error, G_FILE_ERROR, G_FILE_ERROR_ACCES, "copy denied");
++		return NULL;
++	}
++	fd = g_file_open_tmp ("gpclient-private-XXXXXX", &path, error);
++	g_assert_cmpint (fd, >=, 0);
++	close (fd);
++	g_free (last_copy);
++	last_copy = g_strdup (path);
++	return path;
++}
++
++static NMConnection *
++profile (gboolean private)
++{
++	NMConnection *c = nm_simple_connection_new ();
++	NMSettingConnection *sc = NM_SETTING_CONNECTION (nm_setting_connection_new ());
++	NMSettingVpn *vpn = NM_SETTING_VPN (nm_setting_vpn_new ());
++
++	if (private)
++		g_assert (nm_setting_connection_add_permission (sc, "user", expected_owner, NULL));
++	nm_connection_add_setting (c, NM_SETTING (sc));
++	nm_setting_vpn_add_data_item (vpn, "gateway", "example.test");
++	nm_setting_vpn_add_data_item (vpn, "cookie-flags", "2");
++	nm_setting_vpn_add_data_item (vpn, "gateway-flags", "2");
++	nm_setting_vpn_add_secret (vpn, "cookie", "cached");
++	nm_connection_add_setting (c, NM_SETTING (vpn));
++	return c;
++}
++
++static void
++check_callbacks (NMConnection *c, gboolean allowed)
++{
++	NMVpnServicePlugin *plugin = g_object_new (NM_TYPE_OPENCONNECT_PLUGIN, NULL);
++	NMOpenconnectPluginPrivate *priv = NM_OPENCONNECT_PLUGIN_GET_PRIVATE (plugin);
++	const char *setting = NULL, *owner = NULL;
++	GError *error = NULL;
++	gint expected_code = allowed ? NM_VPN_PLUGIN_ERROR_BAD_ARGUMENTS : NM_VPN_PLUGIN_ERROR_INVALID_CONNECTION;
++
++	g_assert_cmpint (validate_private_policy (c, &owner, &error), ==, allowed);
++	g_clear_error (&error);
++	priv->pid = 1; /* No TUN cleanup or bus calls. */
++	g_assert (!real_need_secrets (plugin, c, &setting, &error));
++	if (allowed)
++		g_assert_no_error (error);
++	else
++		g_assert_error (error, NM_VPN_PLUGIN_ERROR, NM_VPN_PLUGIN_ERROR_INVALID_CONNECTION);
++	g_clear_error (&error);
++	priv->pid = 0;
++	/* Ordinary property sentinel prevents launching even if a guard regresses. */
++	nm_setting_vpn_add_data_item (nm_connection_get_setting_vpn (c), "no_dtls", "invalid");
++	g_assert (!real_connect (plugin, c, &error));
++	g_assert_error (error, NM_VPN_PLUGIN_ERROR, expected_code);
++	g_clear_error (&error);
++	g_object_unref (plugin);
++}
++
++static void
++test_policy (void)
++{
++	const char *keys[] = { NM_OPENCONNECT_KEY_CSD_WRAPPER, NM_OPENCONNECT_KEY_CSD_WRAPPER, NM_OPENCONNECT_KEY_CSD_WRAPPER, NM_OPENCONNECT_KEY_CSD_WRAPPER,
++	                      "browser", "cacert", "mcacert", "mcakey" };
++	const char *values[] = { NULL, "", "/arbitrary/hip", NM_GPCLIENT_TRUSTED_HIP_SCRIPT,
++	                        "/bin/browser", "/ca", "/ca", "/key" };
++	guint i;
++	NMConnection *c = profile (TRUE);
++	check_callbacks (c, TRUE);
++	g_object_unref (c);
++	for (i = 0; i < G_N_ELEMENTS (keys); i++) {
++		c = profile (TRUE);
++		if (i < 4)
++			nm_setting_vpn_add_data_item (nm_connection_get_setting_vpn (c), NM_OPENCONNECT_KEY_CSD_ENABLE, "yes");
++		if (values[i])
++			nm_setting_vpn_add_data_item (nm_connection_get_setting_vpn (c), keys[i], values[i]);
++		check_callbacks (c, i == 3);
++		g_object_unref (c);
++	}
++	c = profile (FALSE);
++	nm_setting_vpn_add_data_item (nm_connection_get_setting_vpn (c), NM_OPENCONNECT_KEY_CSD_ENABLE, "yes");
++	nm_setting_vpn_add_data_item (nm_connection_get_setting_vpn (c), NM_OPENCONNECT_KEY_CSD_WRAPPER, "/arbitrary");
++	check_callbacks (c, TRUE);
++	g_object_unref (c);
++	c = profile (FALSE);
++	nm_setting_connection_add_permission (nm_connection_get_setting_connection (c), "user", "gpclient-no-such-user-948591", NULL);
++	check_callbacks (c, FALSE);
++	g_object_unref (c);
++	c = profile (TRUE);
++	nm_setting_connection_add_permission (nm_connection_get_setting_connection (c), "user", "gpclient-no-such-user-948591", NULL);
++	check_callbacks (c, FALSE);
++	g_object_unref (c);
++}
++
++static void
++test_staging (void)
++{
++	NMConnection *c = profile (TRUE);
++	NMSettingVpn *vpn = nm_connection_get_setting_vpn (c), *runtime;
++	NMVpnServicePlugin *plugin = g_object_new (NM_TYPE_OPENCONNECT_PLUGIN, NULL);
++	NMOpenconnectPluginPrivate *priv = NM_OPENCONNECT_PLUGIN_GET_PRIVATE (plugin);
++	GError *error = NULL;
++	char *first, *second;
++
++	nm_setting_vpn_add_data_item (vpn, NM_OPENCONNECT_KEY_USERCERT, "/original/cert");
++	nm_setting_vpn_add_data_item (vpn, NM_OPENCONNECT_KEY_PRIVKEY, "/original/key");
++	copies = 0;
++	fail_at = 2;
++	runtime = stage_private_files (priv, vpn, expected_owner, &error);
++	g_assert_null (runtime);
++	g_assert_nonnull (error);
++	g_clear_error (&error);
++	g_assert_null (priv->private_files);
++	g_assert (!g_file_test (last_copy, G_FILE_TEST_EXISTS));
++	copies = fail_at = 0;
++	runtime = stage_private_files (priv, vpn, expected_owner, &error);
++	g_assert_no_error (error);
++	g_assert (runtime != vpn);
++	first = g_strdup (nm_setting_vpn_get_data_item (runtime, NM_OPENCONNECT_KEY_USERCERT));
++	second = g_strdup (nm_setting_vpn_get_data_item (runtime, NM_OPENCONNECT_KEY_PRIVKEY));
++	g_assert_cmpstr (first, ==, g_ptr_array_index (priv->private_files, 0));
++	g_assert_cmpstr (second, ==, g_ptr_array_index (priv->private_files, 1));
++	g_assert_cmpstr (nm_setting_vpn_get_data_item (vpn, NM_OPENCONNECT_KEY_USERCERT), ==, "/original/cert");
++	g_assert_cmpstr (nm_setting_vpn_get_data_item (vpn, NM_OPENCONNECT_KEY_PRIVKEY), ==, "/original/key");
++	priv->pid = 1;
++	g_assert (!real_connect (plugin, c, &error));
++	g_clear_error (&error);
++	g_assert (g_file_test (first, G_FILE_TEST_EXISTS));
++	g_assert (g_file_test (second, G_FILE_TEST_EXISTS));
++	priv->pid = 0;
++	real_disconnect (plugin, NULL);
++	g_assert (!g_file_test (first, G_FILE_TEST_EXISTS));
++	g_assert (!g_file_test (second, G_FILE_TEST_EXISTS));
++	g_free (first);
++	g_free (second);
++	g_object_unref (runtime);
++
++	/* Child completion, including an intentional disconnect, owns cleanup. */
++	runtime = stage_private_files (priv, vpn, expected_owner, &error);
++	g_assert_no_error (error);
++	first = g_strdup (g_ptr_array_index (priv->private_files, 0));
++	second = g_strdup (g_ptr_array_index (priv->private_files, 1));
++	priv->disconnect_requested = TRUE;
++	openconnect_watch_cb (G_MAXINT, 0, plugin);
++	g_assert_null (priv->private_files);
++	g_assert (!g_file_test (first, G_FILE_TEST_EXISTS));
++	g_assert (!g_file_test (second, G_FILE_TEST_EXISTS));
++	g_free (first);
++	g_free (second);
++	g_object_unref (runtime);
++
++	runtime = stage_private_files (priv, vpn, expected_owner, &error);
++	g_assert_no_error (error);
++	first = g_strdup (g_ptr_array_index (priv->private_files, 0));
++	second = g_strdup (g_ptr_array_index (priv->private_files, 1));
++	g_object_unref (runtime);
++	g_object_unref (plugin);
++	g_assert (!g_file_test (first, G_FILE_TEST_EXISTS));
++	g_assert (!g_file_test (second, G_FILE_TEST_EXISTS));
++	g_free (first);
++	g_free (second);
++	g_object_unref (c);
++}
++
++int
++main (int argc, char **argv)
++{
++	int result;
++
++	g_test_init (&argc, &argv, NULL);
++	g_assert_cmpuint (getuid (), !=, 0);
++	expected_owner = g_strdup (getpwuid (getuid ())->pw_name);
++	g_test_add_func ("/private/policy", test_policy);
++	g_test_add_func ("/private/staging", test_staging);
++	result = g_test_run ();
++	g_free ((char *) expected_owner);
++	g_free (last_copy);
++	return result;
++}
