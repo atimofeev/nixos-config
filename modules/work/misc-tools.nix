@@ -41,7 +41,6 @@ in
       vault-kv-mv
 
       slack
-      zoom-us
     ];
 
   };

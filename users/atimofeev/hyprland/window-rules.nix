@@ -6,7 +6,6 @@
       "float, class:^(nm-connection-editor|blueman-manager|.blueman-manager-wrapped)$"
       "float, class:nvidia-settings"
       "float, class:mpv"
-      "float, class:zoom"
       "float, title:Protontricks"
       "float, class:xdg-desktop-portal-gtk"
 

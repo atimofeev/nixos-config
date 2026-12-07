@@ -94,7 +94,6 @@ in
           "^.blueman-manager-wrapped$"
           "nvidia-settings"
           "mpv"
-          "zoom"
           "Protontricks"
           "xdg-desktop-portal-gtk"
           "steam"
