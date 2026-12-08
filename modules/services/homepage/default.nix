@@ -38,6 +38,13 @@ in
       enable = true;
       inherit (cfg) listenPort;
 
+      # Surfingkeys otherwise mounts hints in the hidden Quick Launch dialog.
+      customCSS = ''
+        [role="dialog"][aria-hidden="true"] dialog {
+          display: none;
+        }
+      '';
+
       settings = {
         title = "${config.custom.hm-admin} dashboard";
         cardBlur = "sm";
