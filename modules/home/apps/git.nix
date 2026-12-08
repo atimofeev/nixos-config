@@ -47,7 +47,7 @@ in
           "*.swp"
           ".null-ls_*"
           ".pi-*"
-          ".terraform*"
+          ".terraform"
           "terraform.tfstate*"
         ];
         includes = [
