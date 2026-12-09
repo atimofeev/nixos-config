@@ -49,8 +49,7 @@
     };
 
     dux-shell = {
-      # url = "github:duxlabs-dev/dux-shell";
-      url = "github:atimofeev/DankMaterialShell/fix/refresh-runtime-state";
+      url = "github:duxlabs-dev/dux-shell";
     };
 
     dux-calendar = {
