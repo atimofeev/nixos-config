@@ -103,6 +103,7 @@ in
         };
 
         paperless = {
+          headers.Authorization = "Bearer \${PAPERLESS_API_KEY}";
           type = "http";
           url = "http://127.0.0.1:3001/mcp";
         };
