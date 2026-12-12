@@ -184,15 +184,15 @@ programs.fish.functions.ar = '' ... '';
 
 # CORRECT — nested, sorted keys
 programs.fish = {
-  shellAliases = { ... };
   functions = {
     ar = '' ... '';
     ax = '' ... '';
   };
+  shellAliases = { ... };
 };
 ```
 
-Sort keys alphabetically within each attribute set.
+In both module option declarations and configuration assignments (including host overrides), put `enable` first and `package` second when present. Sort all remaining keys alphabetically. Sort other attribute sets alphabetically.
 
 ### Import Style
 
