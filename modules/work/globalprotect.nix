@@ -23,27 +23,27 @@ in
 
       ensureProfiles.profiles = {
 
-        "GlobalProtect-AMS" = {
-          connection = {
-            id = "GlobalProtect-AMS";
-            type = "vpn";
-            autoconnect = false;
-            permissions = "user:${hmUser}:";
-          };
-          vpn = {
-            as_gateway = "yes";
-            browser = "default";
-            cookie-flags = "2";
-            csd_wrapper = "${pkgs.openconnect}/libexec/openconnect/hipreport.sh";
-            enable_csd_trojan = "yes";
-            gateway = "$GLOBALPROTECT_GATEWAY_AMS";
-            gateway-flags = "2";
-            service-type = "org.freedesktop.NetworkManager.gpclient";
-          };
-          ipv4 = {
-            method = "auto";
-          };
-        };
+        # "GlobalProtect-AMS" = {
+        #   connection = {
+        #     id = "GlobalProtect-AMS";
+        #     type = "vpn";
+        #     autoconnect = false;
+        #     permissions = "user:${hmUser}:";
+        #   };
+        #   vpn = {
+        #     as_gateway = "yes";
+        #     browser = "default";
+        #     cookie-flags = "2";
+        #     csd_wrapper = "${pkgs.openconnect}/libexec/openconnect/hipreport.sh";
+        #     enable_csd_trojan = "yes";
+        #     gateway = "$GLOBALPROTECT_GATEWAY_AMS";
+        #     gateway-flags = "2";
+        #     service-type = "org.freedesktop.NetworkManager.gpclient";
+        #   };
+        #   ipv4 = {
+        #     method = "auto";
+        #   };
+        # };
 
         "GlobalProtect-HTZ" = {
           connection = {
