@@ -11,6 +11,7 @@
     ./hardware-configuration.nix
 
     ../../modules/system
+    ../../modules/system/time.nix
 
     ../../modules/hardware/bluetooth
     ../../modules/hardware/sound
