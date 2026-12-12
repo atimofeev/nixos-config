@@ -65,6 +65,8 @@
       };
       power = {
         enable = true;
+        ac-profile = "performance";
+        dc-profile = "balanced";
         hibernate = true;
         usb-autosuspend-exclusions = [
           {

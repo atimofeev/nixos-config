@@ -6,6 +6,12 @@
 }:
 let
   cfg = config.custom.hardware.asus.asus-linux;
+  powerCfg = config.custom.hardware.power;
+  powerProfileNames = {
+    balanced = "Balanced";
+    performance = "Performance";
+    power-saver = "Quiet";
+  };
 in
 {
 
@@ -104,9 +110,9 @@ in
                 ac_command: "",
                 bat_command: "",
                 platform_profile_linked_epp: true,
-                platform_profile_on_battery: Quiet,
+                platform_profile_on_battery: ${powerProfileNames.${powerCfg.dc-profile}},
                 change_platform_profile_on_battery: true,
-                platform_profile_on_ac: Balanced,
+                platform_profile_on_ac: ${powerProfileNames.${powerCfg.ac-profile}},
                 change_platform_profile_on_ac: true,
                 profile_quiet_epp: Power,
                 profile_balanced_epp: BalancePerformance,

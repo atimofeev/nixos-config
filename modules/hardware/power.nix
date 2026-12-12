@@ -7,6 +7,11 @@
 let
   cfg = config.custom.hardware.power;
   hasUsbAutosuspendExclusions = cfg.usb-autosuspend-exclusions != [ ];
+  powerProfileType = lib.types.enum [
+    "power-saver"
+    "balanced"
+    "performance"
+  ];
   restoreUsbAutosuspendExclusions = pkgs.writeShellScript "restore-usb-autosuspend-exclusions" ''
     for device in /sys/bus/usb/devices/*; do
       [ -r "$device/idVendor" ] || continue
@@ -35,6 +40,21 @@ in
 
   options.custom.hardware.power = {
     enable = lib.mkEnableOption "Power bundle";
+    ac-profile = lib.mkOption {
+      default = "performance";
+      description = "Power profile selected by the desktop shell and ASUS daemon when connected to AC.";
+      type = powerProfileType;
+    };
+    dc-profile = lib.mkOption {
+      default = "power-saver";
+      description = "Power profile selected by the desktop shell and ASUS daemon when running on battery.";
+      type = powerProfileType;
+    };
+    disable-wol = lib.mkOption {
+      description = "Disable Wake-on-LAN on ethernet interfaces";
+      default = false;
+      type = lib.types.bool;
+    };
     hibernate = lib.mkOption {
       description = "Enable hibernation";
       default = false;
@@ -67,11 +87,6 @@ in
       description = "Enable WiFi power saving via NetworkManager";
       default = null;
       type = lib.types.nullOr lib.types.bool;
-    };
-    disable-wol = lib.mkOption {
-      description = "Disable Wake-on-LAN on ethernet interfaces";
-      default = false;
-      type = lib.types.bool;
     };
 
   };

@@ -2,11 +2,18 @@
   config,
   inputs,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
 let
   cfg = config.custom-hm.services.dux-shell;
+  powerCfg = osConfig.custom.hardware.power;
+  powerProfileIds = {
+    balanced = "1";
+    performance = "2";
+    power-saver = "0";
+  };
   wall = config.custom-hm.user.wallpaper;
 in
 {
@@ -62,7 +69,7 @@ in
       settings = {
         acLockTimeout = 300;
         acMonitorTimeout = 600;
-        acProfileName = "2";
+        acProfileName = powerProfileIds.${powerCfg.ac-profile};
         acSuspendTimeout = 1800;
         animationDuration = 0;
         barElevationEnabled = false;
@@ -154,7 +161,7 @@ in
         ];
         batteryLockTimeout = 180;
         batteryMonitorTimeout = 180;
-        batteryProfileName = "0";
+        batteryProfileName = powerProfileIds.${powerCfg.dc-profile};
         batterySuspendTimeout = 600;
         calendarBackend = "dankcal";
         clockFormat = "24h";

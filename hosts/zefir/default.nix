@@ -86,6 +86,8 @@
       };
       power = {
         enable = true;
+        ac-profile = "balanced";
+        dc-profile = "power-saver";
         disable-wol = true;
         hibernate = true;
         powertop = true;
