@@ -18,17 +18,17 @@ in
   options.custom-hm.services.dux-shell = {
     enable = lib.mkEnableOption "Dux Shell bundle";
     package = lib.mkPackageOption pkgs "dms-shell" { };
-    target = lib.mkOption {
-      default = "graphical-session.target";
-      type = lib.types.str;
+    clipboard-cmd = lib.mkOption {
+      default = null;
+      type = lib.types.nullOr lib.types.str;
     };
     command = lib.mkOption {
       default = "dms ipc spotlight toggle";
       type = lib.types.str;
     };
-    clipboard-cmd = lib.mkOption {
-      default = null;
-      type = lib.types.nullOr lib.types.str;
+    target = lib.mkOption {
+      default = "graphical-session.target";
+      type = lib.types.str;
     };
     web-search-cmd = lib.mkOption {
       default = null;
