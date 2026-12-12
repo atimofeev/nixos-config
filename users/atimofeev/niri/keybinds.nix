@@ -22,31 +22,6 @@ let
   wl-paste = lib.getExe' pkgs.wl-clipboard "wl-paste";
   wpctl = lib.getExe' pkgs.wireplumber "wpctl";
   yazi = lib.getExe pkgs.yazi;
-
-  asus-switch-profile = pkgs.writeShellScript "asus-switch-profile" ''
-    asusctl profile next
-    name="$(asusctl profile get | sed -n 's/.*Active profile: //p')"
-    notify-send -i power-profile-performance-symbolic "$name" "ASUS Profile"
-  '';
-
-  # toggle-touchpad = pkgs.writeShellScript "toggle-touchpad" ''
-  #   device="asuf1209:00-2808:0219-touchpad"
-  #   state_file="/tmp/hypr-touchpad.state"
-  #
-  #   if [ ! -f "$state_file" ]; then
-  #     echo "on" > "$state_file"
-  #   fi
-  #
-  #   if grep -q "on" "$state_file"; then
-  #     hyprctl keyword -r device[$device]:enabled false
-  #     echo "off" > "$state_file"
-  #     notify-send -i touchpad-disabled-symbolic "Touchpad disabled"
-  #   else
-  #     hyprctl keyword -r device[$device]:enabled true
-  #     echo "on" > "$state_file"
-  #     notify-send -i checkbox-checked-symbolic "Touchpad enabled"
-  #   fi
-  # '';
 in
 {
 
@@ -126,8 +101,13 @@ in
       "mpris"
       "playPause"
     ];
-    # "XF86TouchpadToggle".spawn-sh = "${toggle-touchpad}";
-    "XF86Launch4".spawn = [ "${asus-switch-profile}" ];
+    "XF86TouchpadToggle".toggle-touchpad = { };
+    "XF86Launch4".spawn = [
+      "dms"
+      "ipc"
+      "powerprofile"
+      "cycle"
+    ];
     "XF86MonBrightnessDown".spawn = [
       brightnessctl
       "-d"
