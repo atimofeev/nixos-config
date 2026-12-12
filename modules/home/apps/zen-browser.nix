@@ -75,7 +75,6 @@ in
         spacesForce = true;
         spaces = {
           "Work" = {
-            id = "572910e1-4468-4832-a869-0b3a93e2f165";
             icon = "🏗";
             position = 1000;
             theme = {
@@ -94,7 +93,6 @@ in
             };
           };
           "Research" = {
-            id = "ec287d7f-d910-4860-b400-513f269dee77";
             icon = "🧪";
             position = 1001;
             inherit (spaces."Work") theme;
