@@ -79,6 +79,26 @@ in
         providers = {
           application.preferences.defaultAction = "launch";
           developer.enabled = false;
+          files.preferences.excludedIndexingPaths =
+            lib.concatMap
+              (
+                home:
+                map (path: "${home}/${path}") [
+                  ".cargo/git"
+                  ".cargo/registry"
+                  ".kube/cache"
+                  ".local/share/TelegramDesktop/tdata"
+                  ".local/share/dsh/pnpm/store"
+                  ".local/share/pnpm/store"
+                  ".npm"
+                  "go/pkg"
+                ]
+              )
+              [
+                config.home.homeDirectory
+                # Built-in HOME-relative exclusions do not cover nested home copies.
+                "${config.home.homeDirectory}/${config.home.username}"
+              ];
           wm.enabled = false;
         };
         window = {
