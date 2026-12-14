@@ -79,7 +79,10 @@ in
         providers = {
           application.preferences.defaultAction = "launch";
           developer.enabled = false;
-          files.preferences.excludedIndexingPaths =
+          files.preferences.excludedIndexingPaths = [
+            "/nix/store"
+          ]
+          ++
             lib.concatMap
               (
                 home:
@@ -96,8 +99,6 @@ in
               )
               [
                 config.home.homeDirectory
-                # Built-in HOME-relative exclusions do not cover nested home copies.
-                "${config.home.homeDirectory}/${config.home.username}"
               ];
           wm.enabled = false;
         };
