@@ -179,7 +179,7 @@ let
       model_info = openAIReasoningOverrides;
       litellm_params = {
         allowed_openai_params = [ "reasoning_effort" ];
-        model = "chatgpt/gpt-6-astra";
+        model = "chatgpt/gpt-6.3-astra";
       };
     };
     "high-opencode" = {
