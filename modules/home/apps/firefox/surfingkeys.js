@@ -43,6 +43,7 @@ const hintsCss = `
 api.Hints.style(hintsCss)
 api.Hints.style(hintsCss, "text")
 
+settings.digitForRepeat = false
 settings.modeAfterYank = "Normal"
 settings.tabsThreshold = 0
 
@@ -517,8 +518,9 @@ settings.theme = `
 
 // Unmaps
 
+api.unmap("0") // Scroll all the way to the left
+api.vunmap("0") // Move to the beginning of the line
 api.unmap("/") // Find in current page
-api.unmap("0") // ?
 api.unmap("A") // LLM Chat
 api.unmap("H") // Open opened URL in current tab
 api.unmap("Q") // Open omnibar for word translation
