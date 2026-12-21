@@ -92,15 +92,7 @@ in
           };
         };
 
-        nixos = {
-          command = "docker";
-          args = [
-            "run"
-            "--interactive"
-            "--rm"
-            "ghcr.io/utensils/mcp-nixos:3.0.1"
-          ];
-        };
+        nixos.command = lib.getExe pkgs.mcp-nixos;
 
         paperless = {
           headers.Authorization = "Bearer \${PAPERLESS_API_KEY}";
