@@ -110,6 +110,11 @@ in
       open-floating = true;
     }
 
+    {
+      match = [ (matchBoth "^org\\.telegram\\.desktop$" "^Media viewer$") ];
+      on-xdg-activate = "ignore";
+    }
+
     # picture-in-picture
     {
       match = map matchTitle [
