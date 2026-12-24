@@ -115,11 +115,11 @@
       "flake": false,
       "locked": {
         "dir": "themes/Macchiato/Lavender",
-        "lastModified": 1793101899,
-        "narHash": "sha256-DegtATvy8KpRQ6qQ/6GUoap14Y5NrJc436qxNm8+EJU=",
+        "lastModified": 1798049471,
+        "narHash": "sha256-H1ZuWzcU3zVJE7E4sxF2nujj2axvEdxSJyeCueyTv4A=",
         "owner": "code-irisnk",
         "repo": "catppuccin-zen-browser",
-        "rev": "3cab8ac0fdb3cd53ba7a3e103aca7e4b9f7f7570",
+        "rev": "5cb39fd2df41aa75c4ec9441cfb170868d9566e4",
         "type": "github"
       },
       "original": {
