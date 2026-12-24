@@ -197,7 +197,6 @@
       cato = {
         enable = true;
         autoStart = false;
-        # package = pkgs.unstable.cato-client;
       };
       crowdstrike-falcon = {
         enable = true;

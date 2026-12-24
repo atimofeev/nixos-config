@@ -34,11 +34,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1786049846,
-        "narHash": "sha256-2SlUFjDSBEc3o71cVEGXJS+QFaXikoxDnWr/htHoanY=",
+        "lastModified": 1797275151,
+        "narHash": "sha256-eVWZp/zH1YwYxUfTRcwB1pnQT02hnTaU5+vkaOCtxaw=",
         "owner": "a-chaudhari",
         "repo": "asus-px-keyboard-tool",
-        "rev": "73369ea136853aed95513886f130c4072bd94ca6",
+        "rev": "b3c498f878b72057e2a01b137ecf4c2a533b923c",
         "type": "github"
       },
       "original": {

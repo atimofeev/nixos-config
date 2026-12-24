@@ -273,8 +273,7 @@ Key Nix packages used (no custom derivations needed):
 - Kitty terminal (stock package; Home Manager overrides `kitty-open.desktop`)
 - Spotify player (overlay: `overlays/spotify-player.nix`)
 - Curl WebSocket support (`pkgs.curlFull`, no overlay needed)
-- Cato client (overlay: `overlays/cato-client.nix`)
-- VCV Rack (overlay: `overlays/vcv-rack.nix`)
+- Cato client and VCV Rack (stock packages)
 - Ansible 2.17 (overlay: `overlays/ansible_2_17.nix`)
 
 ### Package source patches
@@ -286,7 +285,7 @@ Key Nix packages used (no custom derivations needed):
 - Modules select `package = pkgs.<package>;`. Set this explicitly when an upstream module defaults to its own flake package, otherwise it bypasses the overlay.
 - Build the service-selected package and verify its generated `ExecStart` points to the patched output. Include regression tests where practical.
 
-ASUS keyboard example: `overlays/asus-px-keyboard-tool.nix` applies `overlays/patches/asus-px-keyboard-tool-hid-id.patch`. The patch parses the full hexadecimal HID instance suffix (`.000B` = 11, `.0010` = 16), instead of parsing only the last character as decimal. `modules/hardware/asus/fn-lock-fix.nix` selects the patched package.
+Dux Shell example: `overlays/dux-shell.nix` applies `overlays/patches/dms-networkmanager-external-auth-dialog.patch` to the flake package. `modules/home/services/dux-shell.nix` defaults to `pkgs.dms-shell`.
 
 ## Common Workflows
 
