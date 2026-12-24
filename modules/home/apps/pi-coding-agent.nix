@@ -46,7 +46,5 @@ in
 
   config = lib.mkIf cfg.enable {
     home.packages = [ wrappedPkg ];
-
-    home.file.".pi/codex-helpers".source = "${pkgs.pi-codex-conversion-helpers}";
   };
 }
