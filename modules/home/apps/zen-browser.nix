@@ -34,9 +34,7 @@ in
         __EGL_VENDOR_LIBRARY_FILENAMES = "/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json";
         __GLX_VENDOR_LIBRARY_NAME = "mesa";
       };
-      # BUG: firefoxpwa 2.18.2 wrapper build fails (missing lib/firefoxpwa dir).
-      # Use unwrapped package directly — provides the native messaging host.
-      nativeMessagingHosts = [ pkgs.firefoxpwa-unwrapped ];
+      nativeMessagingHosts = [ pkgs.firefoxpwa ];
       inherit (config.programs.firefox) policies;
       profiles.default = rec {
         isDefault = true;
