@@ -6,16 +6,16 @@
 
 buildGoModule rec {
   pname = "kubectl-login";
-  version = "1.0.0";
+  version = "1.5.2";
 
   src = fetchFromGitHub {
     owner = "OpenUnison";
     repo = "openunison-cli";
-    rev = "v${version}";
-    hash = "sha256-l659e2NyyU5tulDOd9PWu4Kb/HnvMpHBM+lePIvPNdM=";
+    tag = "v${version}";
+    hash = "sha256-QMqRzxg6hyUttVctC1LrqzVHK3hk5oPyLXyYhwGqfUg=";
   };
 
-  vendorHash = "sha256-TajdzIM7eLcO1n+HvGFuC+4dFulf2+aFVYq4duRY6UA=";
+  vendorHash = "sha256-EIBuhoWtOBEuBvZWRH99Xj4CgJtkLZcGThSD2zmT69M=";
 
   # NOTE: fixes nix store path hardcode in generated kubeconfigs
   postPatch = ''
