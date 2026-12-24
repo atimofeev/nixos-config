@@ -46,7 +46,7 @@ in
       fzf
       gh
       unstable.glab
-      glci
+      unstable.glci
       nvidia-hide
       tldr
 
