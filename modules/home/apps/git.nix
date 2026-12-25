@@ -82,14 +82,20 @@ in
               upstream = "green";
             };
           };
-          credential."https://github.com".helper = [
-            ""
-            "!${lib.getExe pkgs.gh} auth git-credential"
-          ];
           core = {
             compression = 9;
             preloadindex = true;
             whitespace = "error";
+          };
+          credential = {
+            "https://github.com".helper = [
+              ""
+              "!${lib.getExe pkgs.gh} auth git-credential"
+            ];
+            "https://gitlab.com".helper = [
+              ""
+              "!${pkgs.coreutils}/bin/env -u GITLAB_TOKEN ${lib.getExe pkgs.unstable.glab} auth git-credential"
+            ];
           };
           diff = {
             context = 3;
@@ -127,6 +133,10 @@ in
           };
           url = {
             "git@github.com:".insteadOf = "gh:";
+            "https://gitlab.com/".insteadOf = [
+              "git@gitlab.com:"
+              "ssh://git@gitlab.com/"
+            ];
           };
           user = {
             email = "39891735+atimofeev@users.noreply.github.com";
