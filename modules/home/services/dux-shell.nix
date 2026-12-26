@@ -48,7 +48,10 @@ in
     # HACK: https://github.com/duxlabs-dev/dux-shell/issues/1073
     # fix for autostart apps tray functionality
     systemd.user.services.dms = {
-      Service.ExecStartPost = "${pkgs.coreutils}/bin/sleep 5";
+      Service = {
+        ExecStartPost = "${pkgs.coreutils}/bin/sleep 5";
+        Restart = lib.mkForce "always";
+      };
       Unit.Before = [
         "xdg-desktop-autostart.target"
       ];
