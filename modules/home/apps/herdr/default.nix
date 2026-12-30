@@ -46,6 +46,7 @@ in
         onboarding = false;
         ui = {
           hide_tab_bar_when_single_tab = true;
+          mouse_capture = false;
           pane_gaps = false;
           pane_outer_borders = false;
           pane_scrollbars = false;
