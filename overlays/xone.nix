@@ -7,9 +7,9 @@ let
         substituteInPlace */*.c --replace-quiet '#VERSION#' "$version"
       '';
       src = old.src.override {
-        hash = "sha256-arvxHaUL+yWB49eBUOlB4JUhpAFCTSdx5QsLqLl7VkY=";
+        hash = "sha256-rBGXDXx3PkuN+qSsl/oWJrqsdaUtoxowxe4OB6w3hFw=";
       };
-      version = "0.6.0";
+      version = "0.6.2";
     });
   };
 in
