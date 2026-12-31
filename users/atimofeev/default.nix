@@ -62,7 +62,8 @@
       git.enable = true;
       herdr = {
         enable = true;
-        package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr;
+        # package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr;
+        package = pkgs.herdr;
       };
       htop = {
         enable = true;
