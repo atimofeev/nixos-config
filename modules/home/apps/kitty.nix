@@ -18,6 +18,8 @@ in
     programs.kitty = {
       enable = true;
 
+      mouseBindings."left click grabbed" = "mouse_handle_click link";
+
       shellIntegration = {
         enableBashIntegration = config.programs.bash.enable;
         enableFishIntegration = config.programs.fish.enable;
